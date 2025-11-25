@@ -61,9 +61,13 @@ func main() {
         showPrice129()
     }
 
-    // Track conversions
-    client.Track("purchase", userID, "", map[string]interface{}{
-        "amount": 99.99,
+    // Track conversions (pass variant for proper attribution)
+    client.Track("purchase", userID, setbit.TrackOptions{
+        FlagName: "pricing-experiment",
+        Variant:  variant,
+        Metadata: map[string]interface{}{
+            "amount": 99.99,
+        },
     })
 }
 ```
@@ -164,34 +168,43 @@ if variant == "enabled" {
 
 ---
 
-### `Track(eventName, userID, flagName string, metadata map[string]interface{})`
+### `Track(eventName, userID string, opts TrackOptions)`
 
 Track a conversion event or user action.
 
 **Parameters:**
 - `eventName` (string): Name of the event (e.g., "purchase", "signup", "click")
 - `userID` (string, **required**): User identifier
-- `flagName` (string): Optional flag name to associate with event (use `""` to omit)
-- `metadata` (map[string]interface{}): Optional metadata map
+- `opts` (TrackOptions): Optional tracking options
+  - `FlagName` (string): Flag name to associate with event
+  - `Variant` (string): Variant the user was assigned to (for A/B test attribution)
+  - `Metadata` (map[string]interface{}): Additional metadata
 
 **Returns:** Nothing (fails silently, logs errors)
 
 **Example:**
 ```go
-// Track with metadata
-client.Track("purchase", userID, "pricing-experiment", map[string]interface{}{
-    "amount": 99.99,
-    "currency": "USD",
-    "plan": "starter",
+// Track conversion with variant attribution (recommended for A/B tests)
+variant := client.Variant("pricing-experiment", userID, "control")
+// ... later when user converts ...
+client.Track("purchase", userID, setbit.TrackOptions{
+    FlagName: "pricing-experiment",
+    Variant:  variant,
+    Metadata: map[string]interface{}{
+        "amount": 99.99,
+        "currency": "USD",
+    },
 })
 
 // Track without flag association
-client.Track("signup", userID, "", map[string]interface{}{
-    "source": "organic",
+client.Track("signup", userID, setbit.TrackOptions{
+    Metadata: map[string]interface{}{
+        "source": "organic",
+    },
 })
 
 // Track simple event
-client.Track("button_click", userID, "", nil)
+client.Track("button_click", userID, setbit.TrackOptions{})
 ```
 
 ## Advanced Usage
@@ -244,7 +257,7 @@ enabled := client.Enabled("risky-feature", userID, false)
 variant := client.Variant("experiment", userID, "control")
 
 // Track fails silently (logs error but doesn't block)
-client.Track("event", userID, "", nil)
+client.Track("event", userID, setbit.TrackOptions{})
 ```
 
 ## Best Practices
