@@ -61,7 +61,18 @@ type trackRequest struct {
 	UserID    string                 `json:"userId"`
 	EventName string                 `json:"eventName"`
 	FlagName  string                 `json:"flagName,omitempty"`
+	Variant   string                 `json:"variant,omitempty"`
 	Metadata  map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// TrackOptions holds optional parameters for tracking events
+type TrackOptions struct {
+	// FlagName is the flag to associate with this event
+	FlagName string
+	// Variant is the variant the user was assigned to (for A/B test attribution)
+	Variant string
+	// Metadata is additional event data
+	Metadata map[string]interface{}
 }
 
 // NewClient creates a new SetBit client
@@ -179,18 +190,23 @@ func (c *Client) Variant(flagName, userID, defaultVariant string) string {
 // Parameters:
 //   - eventName: Name of the event (e.g., "purchase", "signup")
 //   - userID: User identifier (required)
-//   - flagName: Optional flag name to associate with event (use "" to omit)
-//   - metadata: Optional metadata map
+//   - opts: Optional tracking options (flagName, variant, metadata)
 //
 // Fails silently if tracking request fails (logs error but doesn't return error).
 //
 // Example:
 //
-//	client.Track("purchase", userID, "", map[string]interface{}{
-//	    "amount": 99.99,
-//	    "currency": "USD",
+//	variant := client.Variant("pricing-test", userID, "control")
+//	// ... later when user converts ...
+//	client.Track("purchase", userID, setbit.TrackOptions{
+//	    FlagName: "pricing-test",
+//	    Variant:  variant,
+//	    Metadata: map[string]interface{}{
+//	        "amount": 99.99,
+//	        "currency": "USD",
+//	    },
 //	})
-func (c *Client) Track(eventName, userID, flagName string, metadata map[string]interface{}) {
+func (c *Client) Track(eventName, userID string, opts TrackOptions) {
 	url := fmt.Sprintf("%s/v1/track", c.baseURL)
 
 	payload := trackRequest{
@@ -199,12 +215,16 @@ func (c *Client) Track(eventName, userID, flagName string, metadata map[string]i
 		EventName: eventName,
 	}
 
-	if flagName != "" {
-		payload.FlagName = flagName
+	if opts.FlagName != "" {
+		payload.FlagName = opts.FlagName
 	}
 
-	if metadata != nil {
-		payload.Metadata = metadata
+	if opts.Variant != "" {
+		payload.Variant = opts.Variant
+	}
+
+	if opts.Metadata != nil {
+		payload.Metadata = opts.Metadata
 	}
 
 	body, err := json.Marshal(payload)
